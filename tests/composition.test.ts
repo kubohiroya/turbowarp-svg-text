@@ -347,6 +347,38 @@ describe("SVG Text composition API", () => {
     expect(overflow.width).toBeGreaterThan(60);
   });
 
+  it("measures an ideographic space as one full-width cell", () => {
+    const composition = createSvgTextLayoutComposition();
+    // A waka written with ideographic spaces between its phrases. Browsers draw U+3000 as wide
+    // as a kanji, so measuring it like an ASCII space made the line look short enough to skip
+    // wrapping and the drawn text ran past its container.
+    const waka =
+      "よき歌を　うれしく聞きぬ　されどわが　心は誰の　ものにもあらず";
+
+    const lineWidth = (text: string) =>
+      composition.layoutText({
+        styleName: "default",
+        text,
+        nativeSize: [480, 360],
+      }).lines[0]?.width;
+
+    expect(lineWidth("　")).toBe(lineWidth("語"));
+    expect(lineWidth(waka)).toBe([...waka].length * 14);
+    expect(lineWidth(" ")).toBe(0.35 * 14);
+
+    const layout = composition.layoutRichText({
+      styleName: "default",
+      runs: [{ type: "text", text: waka }],
+      nativeSize: [480, 360],
+      maxWidth: 400,
+    });
+    expect(layout.lines.length).toBeGreaterThan(1);
+    expect(layout.overflow).toBe(false);
+    for (const line of layout.lines) {
+      expect(line.width).toBeLessThanOrEqual(400);
+    }
+  });
+
   it("normalizes rich line endings and preserves grapheme source ranges", () => {
     const composition = createSvgTextLayoutComposition();
     const layout = composition.layoutRichText({

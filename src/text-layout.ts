@@ -584,7 +584,9 @@ function measureTextWidth(text: string, fontSize: number): number {
   let units = 0;
   for (const character of text) {
     if (/\p{Mark}/u.test(character)) continue;
-    if (/\s/u.test(character)) {
+    // U+3000 matches \s but is drawn one full-width cell wide, like the kanji around it.
+    // Measuring it as a narrow space would leave the line short of its drawn width.
+    if (character !== "\u3000" && /\s/u.test(character)) {
       units += 0.35;
       continue;
     }

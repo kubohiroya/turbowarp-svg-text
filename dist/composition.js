@@ -581,7 +581,7 @@ function measureTextWidth(text, fontSize) {
 	let units = 0;
 	for (const character of text) {
 		if (/\p{Mark}/u.test(character)) continue;
-		if (/\s/u.test(character)) {
+		if (character !== "　" && /\s/u.test(character)) {
 			units += .35;
 			continue;
 		}
