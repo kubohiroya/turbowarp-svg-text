@@ -262,6 +262,13 @@ for (const line of layout.lines) {
 `plainText`は各rubyの親文字を保ち、`readingText`はその読みに置き換えます。アクセシビリティや読み上げに
 どちらの射影を使うかはhostが選びます。
 
+レイアウトには、タイプライター風の表示送り用に`revealUnits`（順序付きの配列）も含まれます。各unitは
+テキストの1 graphemeまたはrubyのrun全体（改行はunitを作りません）で、`index`・`runIndex`・
+`type`（`"text"`または`"ruby"`）・`start`/`end`（runのテキスト内の文字位置。rubyでは`0`と親文字の長さ）を持ちます。
+`lines`内のtext・rubyの各fragmentには対応するunitを指す`revealIndex`があり、hostは`revealIndex`が現在の表示数
+未満のfragmentだけを描画できます。`layoutRichText()`は、1024 run、100,000文字、1000行、10,000 layout
+fragmentのいずれかを超える内容と、(0, 100000]の有限数でない`maxWidth`を拒否します。
+
 renderer付きのcompositionでは、`setRichText()`が同じレイアウトからSVG skinを作り、
 `measureRichText()`がレイアウト後の内容幅の最大値を返します。既存のplainのメソッドとStandaloneの
 blockは変わりません。
