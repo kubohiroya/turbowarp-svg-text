@@ -232,6 +232,8 @@ for (const line of layout.lines) {
 
 `maxWidth` is the requested outer width, including padding. Text wraps at grapheme boundaries and ruby groups are never split. If one atomic ruby group cannot fit, the layout grows to contain it and reports `overflow: true`; it never loops or silently shrinks the text. `plainText` keeps each ruby base, while `readingText` substitutes its reading. A host chooses which projection to use for accessibility or speech.
 
+The layout also carries `revealUnits`, an ordered list for typewriter-style reveal. Each unit is one text grapheme or one whole ruby run (newlines produce no unit) with `index`, `runIndex`, `type` (`"text"` or `"ruby"`) and `start`/`end` (character offsets inside the run's text, or `0` and the base length for ruby). Every text and ruby fragment in `lines` has a `revealIndex` pointing to its unit, so a host can show fragments whose `revealIndex` is below the current count. `layoutRichText()` rejects content over 1024 runs, 100,000 characters, 1000 lines or 10,000 layout fragments, and a `maxWidth` that is not a finite number in (0, 100000].
+
 On a renderer-backed composition, `setRichText()` creates the SVG skin from the same layout and `measureRichText()` returns the maximum laid-out content width. Existing plain methods and Standalone blocks remain unchanged.
 
 `SvgTextComposition` is intentionally suitable for a host Capability adapter:
