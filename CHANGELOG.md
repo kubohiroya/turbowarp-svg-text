@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2 - 2026-12-14
+
+- README に書かれていなかった機能を文書に追記（kubohiroya/turbowarp-plus-packages#201）。コードの変更はない。切り戻しは `@kubohiroya/turbowarp-svg-text@0.17.1` に固定。
+
 ## 0.17.1 - 2026-11-24
 
 - family依存を更新（`turbowarp-extension-data-editor` ^0.11.4）。切り戻しは `@kubohiroya/turbowarp-svg-text@0.16.0` に固定。
