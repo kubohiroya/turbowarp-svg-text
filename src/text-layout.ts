@@ -1,3 +1,8 @@
+import {
+  normalizeInlineAppearance,
+  type SvgTextInlineAppearance,
+} from "./inline-appearance.js";
+
 export type SvgTextAlignment = "center" | "left" | "right";
 
 export interface SvgTextStyleDefinition {
@@ -43,6 +48,7 @@ export interface SvgTextLayout {
 }
 
 export interface SvgTextContentTextRun {
+  readonly appearance?: SvgTextInlineAppearance;
   readonly text: string;
   readonly type: "text";
 }
@@ -78,6 +84,7 @@ export interface SvgTextRichLayoutGlyph {
 }
 
 export interface SvgTextRichLayoutTextFragment {
+  readonly appearance?: SvgTextInlineAppearance;
   readonly baseline: number;
   readonly revealIndex: number;
   readonly text: string;
@@ -136,6 +143,7 @@ interface GraphemeSegment {
 }
 
 interface RichTextUnit {
+  appearance?: SvgTextInlineAppearance;
   reveal: SvgTextRevealUnit;
   text: string;
   type: "text";
@@ -286,6 +294,7 @@ export function createSvgTextRichLayout(
       continue;
     }
 
+    const appearance = normalizeInlineAppearance(run.appearance);
     for (const grapheme of segmentGraphemes(run.text)) {
       if (grapheme.segment === "\n") {
         items.push("break");
@@ -303,7 +312,12 @@ export function createSvgTextRichLayout(
         reveal,
         text: grapheme.segment,
         type: "text",
-        width: measureTextWidth(grapheme.segment, metrics.fontSize),
+        width: measureTextWidth(
+          grapheme.segment,
+          metrics.fontSize,
+          appearance?.fontWeight,
+        ),
+        ...(appearance === undefined ? {} : { appearance }),
       });
     }
   }
@@ -370,6 +384,9 @@ export function createSvgTextRichLayout(
               baseline,
               revealIndex: unit.reveal.index,
               text: unit.text,
+              ...(unit.appearance === undefined
+                ? {}
+                : { appearance: unit.appearance }),
               type: "text" as const,
               width: unit.width,
               x: fragmentX,
@@ -462,7 +479,7 @@ export function renderSvgTextRichLayout(layout: SvgTextRichLayout): string {
       line.fragments.flatMap((fragment) => {
         if (fragment.type === "text") {
           return [
-            `<tspan x="${formatSvgNumber(fragment.x)}" y="${formatSvgNumber(fragment.baseline)}" font-size="${formatSvgNumber(layout.style.fontSize)}">${escapeXml(fragment.text)}</tspan>`,
+            `<tspan x="${formatSvgNumber(fragment.x)}" y="${formatSvgNumber(fragment.baseline)}" font-size="${formatSvgNumber(layout.style.fontSize)}"${fragment.appearance?.color ? ` fill="${escapeXml(fragment.appearance.color)}"` : ""}${fragment.appearance?.fontWeight ? ` font-weight="${escapeXml(fragment.appearance.fontWeight)}"` : ""}>${escapeXml(fragment.text)}</tspan>`,
           ];
         }
         return [
@@ -580,7 +597,11 @@ function isGraphemeExtender(character: string): boolean {
   );
 }
 
-function measureTextWidth(text: string, fontSize: number): number {
+function measureTextWidth(
+  text: string,
+  fontSize: number,
+  fontWeight?: "normal" | "bold",
+): number {
   let units = 0;
   for (const character of text) {
     if (/\p{Mark}/u.test(character)) continue;
@@ -591,7 +612,7 @@ function measureTextWidth(text: string, fontSize: number): number {
       continue;
     }
     const codePoint = character.codePointAt(0) ?? 0;
-    units += codePoint <= 0x7f ? 0.62 : 1;
+    units += codePoint <= 0x7f ? (fontWeight === "bold" ? 0.68 : 0.62) : 1;
   }
   return units * fontSize;
 }

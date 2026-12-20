@@ -1,3 +1,4 @@
+import { type SvgTextInlineAppearance } from "./inline-appearance.js";
 export type SvgTextAlignment = "center" | "left" | "right";
 export interface SvgTextStyleDefinition {
     alignment: SvgTextAlignment;
@@ -36,6 +37,7 @@ export interface SvgTextLayout {
     readonly width: number;
 }
 export interface SvgTextContentTextRun {
+    readonly appearance?: SvgTextInlineAppearance;
     readonly text: string;
     readonly type: "text";
 }
@@ -65,6 +67,7 @@ export interface SvgTextRichLayoutGlyph {
     readonly x: number;
 }
 export interface SvgTextRichLayoutTextFragment {
+    readonly appearance?: SvgTextInlineAppearance;
     readonly baseline: number;
     readonly revealIndex: number;
     readonly text: string;

@@ -1,3 +1,4 @@
+import { normalizeInlineAppearance } from "./inline-appearance.js";
 import { SvgTextExtension } from "./extension.js";
 import {
   createSvgTextLayout,
@@ -387,7 +388,7 @@ function validateContentRuns(value: unknown): readonly SvgTextContentRun[] {
       requireExactKeys(
         candidate,
         ["type", "text"],
-        [],
+        ["appearance"],
         `SVG Text rich content run ${runIndex}`,
       );
       if (typeof candidate.text !== "string") {
@@ -400,7 +401,12 @@ function validateContentRuns(value: unknown): readonly SvgTextContentRun[] {
       characterCount += text.length;
       lineCount += text.split("\n").length - 1;
       fragmentCount += [...text.replace(/\n/gu, "")].length;
-      return Object.freeze({ text, type: "text" });
+      const appearance = normalizeInlineAppearance(candidate.appearance);
+      return Object.freeze({
+        text,
+        type: "text",
+        ...(appearance === undefined ? {} : { appearance }),
+      });
     }
 
     if (candidate.type === "ruby") {
