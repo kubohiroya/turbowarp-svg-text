@@ -706,3 +706,41 @@ describe("SVG Text composition API", () => {
     ).toThrow(/did not create/u);
   });
 });
+
+it("lays out styled spans as rich fragments and emits safe SVG attributes", () => {
+  const composition = createSvgTextLayoutComposition();
+  const appearance = { color: "#1d4ed8", fontWeight: "bold" as const };
+  const runs = [
+    { type: "text" as const, text: "保存", appearance },
+    { type: "text" as const, text: "と" },
+    { type: "ruby" as const, base: "履歴", reading: "りれき" },
+  ];
+  const layout = composition.layoutRichText({
+    styleName: "default",
+    runs,
+    nativeSize: [480, 360],
+    maxWidth: 100,
+  });
+  const fragments = layout.lines.flatMap((line) => line.fragments);
+  expect(
+    fragments.filter(
+      (fragment) => fragment.type === "text" && fragment.appearance,
+    ),
+  ).toHaveLength(2);
+  expect(fragments.filter((fragment) => fragment.type === "ruby")).toHaveLength(
+    1,
+  );
+  expect(() =>
+    composition.layoutRichText({
+      styleName: "default",
+      nativeSize: [480, 360],
+      runs: [
+        {
+          type: "text",
+          text: "x",
+          appearance: { color: "url(https://example.test)" },
+        },
+      ],
+    }),
+  ).toThrow("Invalid inline appearance");
+});

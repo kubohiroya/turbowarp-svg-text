@@ -1,3 +1,14 @@
+//#region src/inline-appearance.ts
+function normalizeInlineAppearance(value) {
+	if (value === void 0) return void 0;
+	if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("Invalid inline appearance");
+	const spec = value;
+	if (Object.keys(spec).some((key) => key !== "color" && key !== "fontWeight") || spec.color !== void 0 && (typeof spec.color !== "string" || !/^#[0-9a-f]{6}$/iu.test(spec.color)) || spec.fontWeight !== void 0 && spec.fontWeight !== "normal" && spec.fontWeight !== "bold") throw new TypeError("Invalid inline appearance");
+	return Object.freeze({
+		...typeof spec.color === "string" ? { color: spec.color } : {},
+		...spec.fontWeight === "normal" || spec.fontWeight === "bold" ? { fontWeight: spec.fontWeight } : {}
+	});
+}
 var block_definitions_default = {
 	extensionName: "SVG Text",
 	blocks: [{
@@ -367,6 +378,7 @@ function createSvgTextRichLayout(runs, definition, nativeSize, maxWidth) {
 			});
 			continue;
 		}
+		const appearance = normalizeInlineAppearance(run.appearance);
 		for (const grapheme of segmentGraphemes(run.text)) {
 			if (grapheme.segment === "\n") {
 				items.push("break");
@@ -384,7 +396,8 @@ function createSvgTextRichLayout(runs, definition, nativeSize, maxWidth) {
 				reveal,
 				text: grapheme.segment,
 				type: "text",
-				width: measureTextWidth(grapheme.segment, metrics.fontSize)
+				width: measureTextWidth(grapheme.segment, metrics.fontSize, appearance?.fontWeight),
+				...appearance === void 0 ? {} : { appearance }
 			});
 		}
 	}
@@ -429,6 +442,7 @@ function createSvgTextRichLayout(runs, definition, nativeSize, maxWidth) {
 					baseline,
 					revealIndex: unit.reveal.index,
 					text: unit.text,
+					...unit.appearance === void 0 ? {} : { appearance: unit.appearance },
 					type: "text",
 					width: unit.width,
 					x: fragmentX
@@ -498,7 +512,7 @@ function renderSvgTextLayout(layout) {
 }
 function renderSvgTextRichLayout(layout) {
 	const tspans = layout.lines.flatMap((line) => line.fragments.flatMap((fragment) => {
-		if (fragment.type === "text") return [`<tspan x="${formatSvgNumber(fragment.x)}" y="${formatSvgNumber(fragment.baseline)}" font-size="${formatSvgNumber(layout.style.fontSize)}">${escapeXml(fragment.text)}</tspan>`];
+		if (fragment.type === "text") return [`<tspan x="${formatSvgNumber(fragment.x)}" y="${formatSvgNumber(fragment.baseline)}" font-size="${formatSvgNumber(layout.style.fontSize)}"${fragment.appearance?.color ? ` fill="${escapeXml(fragment.appearance.color)}"` : ""}${fragment.appearance?.fontWeight ? ` font-weight="${escapeXml(fragment.appearance.fontWeight)}"` : ""}>${escapeXml(fragment.text)}</tspan>`];
 		return [`<tspan x="${formatSvgNumber(fragment.reading.x)}" y="${formatSvgNumber(fragment.reading.baseline)}" font-size="${formatSvgNumber(fragment.reading.fontSize)}">${escapeXml(fragment.reading.text)}</tspan>`, `<tspan x="${formatSvgNumber(fragment.base.x)}" y="${formatSvgNumber(fragment.base.baseline)}" font-size="${formatSvgNumber(fragment.base.fontSize)}">${escapeXml(fragment.base.text)}</tspan>`];
 	})).join("");
 	const whitespaceAttribute = layout.preserveWhitespace ? " xml:space=\"preserve\"" : "";
@@ -577,7 +591,7 @@ function isGraphemeExtender(character) {
 	const codePoint = character.codePointAt(0) ?? 0;
 	return codePoint >= 65024 && codePoint <= 65039 || codePoint >= 917760 && codePoint <= 917999 || codePoint >= 127995 && codePoint <= 127999;
 }
-function measureTextWidth(text, fontSize) {
+function measureTextWidth(text, fontSize, fontWeight) {
 	let units = 0;
 	for (const character of text) {
 		if (/\p{Mark}/u.test(character)) continue;
@@ -586,7 +600,7 @@ function measureTextWidth(text, fontSize) {
 			continue;
 		}
 		const codePoint = character.codePointAt(0) ?? 0;
-		units += codePoint <= 127 ? .62 : 1;
+		units += codePoint <= 127 ? fontWeight === "bold" ? .68 : .62 : 1;
 	}
 	return units * fontSize;
 }
@@ -916,15 +930,17 @@ function validateContentRuns(value) {
 	const runs = value.map((candidate, runIndex) => {
 		if (!isRecord(candidate)) throw compositionError("SVG-TEXT-COMPOSITION-001", `SVG Text rich content run ${runIndex} must be an object.`);
 		if (candidate.type === "text") {
-			requireExactKeys(candidate, ["type", "text"], [], `SVG Text rich content run ${runIndex}`);
+			requireExactKeys(candidate, ["type", "text"], ["appearance"], `SVG Text rich content run ${runIndex}`);
 			if (typeof candidate.text !== "string") throw compositionError("SVG-TEXT-COMPOSITION-001", `SVG Text rich content run ${runIndex} text must be a string.`);
 			const text = normalizeRichText(candidate.text);
 			characterCount += text.length;
 			lineCount += text.split("\n").length - 1;
 			fragmentCount += [...text.replace(/\n/gu, "")].length;
+			const appearance = normalizeInlineAppearance(candidate.appearance);
 			return Object.freeze({
 				text,
-				type: "text"
+				type: "text",
+				...appearance === void 0 ? {} : { appearance }
 			});
 		}
 		if (candidate.type === "ruby") {
