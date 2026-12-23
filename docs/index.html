@@ -46,22 +46,64 @@
         color-scheme: light dark;
       }
     </style>
+    <link
+      rel="alternate"
+      hreflang="en"
+      href="https://kubohiroya.github.io/turbowarp-svg-text/"
+    />
+    <link
+      rel="alternate"
+      hreflang="ja"
+      href="https://kubohiroya.github.io/turbowarp-svg-text/ja/"
+    />
+    <link rel="stylesheet" href="assets/package-overview.css" />
   </head>
   <body>
     <main class="page-shell">
+      <section
+        class="package-overview"
+        data-package-overview
+        aria-labelledby="overview-purpose"
+      >
+        <div class="overview-panel">
+          <p class="overview-name">SVG Text</p>
+          <h1 class="overview-purpose" id="overview-purpose">
+            Style text on stage.
+          </h1>
+          <div
+            class="overview-example"
+            role="img"
+            aria-label="Hi! appears on stage in large blue type."
+          >
+            <span class="overview-value">Hi!</span>
+            <span aria-hidden="true">→</span>
+            <span class="overview-styled">Hi!</span>
+          </div>
+        </div>
+      </section>
+      <section id="runnable-sample">
+        <h2>Try the sample</h2>
+        <p>
+          <a
+            href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-svg-text%2Fsamples%2Fstyle-hello-text.sb3"
+            >Open in TurboWarp Plus Editor</a
+          >
+          ·
+          <a
+            href="https://kubohiroya.github.io/turbowarp-svg-text/samples/style-hello-text.sb3"
+            >Download the project (.sb3)</a
+          >
+        </p>
+        <p>
+          Click the green flag to turn the sprite into blue “Hello, TurboWarp!”
+          text.
+        </p>
+      </section>
       <p lang="en" class="complete-block-reference-link">
         <a href="#extension-block-reference"
           >Complete block reference (2 blocks)</a
         >
       </p>
-      <header class="hero">
-        <p class="eyebrow">TurboWarp extension</p>
-        <h1>SVG Text</h1>
-        <p class="lede">
-          Responsive named styles and host-neutral plain/ruby text for
-          TurboWarp.
-        </p>
-      </header>
 
       <section>
         <h2>Responsibility</h2>
@@ -307,22 +349,6 @@ const layout = textLayouts.layoutText({
         <p>Licensed under MPL-2.0.</p>
       </footer>
     </main>
-    <section id="runnable-sample">
-      <h2>Runnable sample / 実行できるサンプル</h2>
-      <p>
-        <a
-          href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-svg-text%2Fsamples%2Fstyle-hello-text.sb3"
-          >Open in TurboWarp Editor</a
-        >
-        ·
-        <a
-          href="https://kubohiroya.github.io/turbowarp-svg-text/samples/style-hello-text.sb3"
-          >Download style-hello-text.sb3</a
-        >
-      </p>
-      <p>The sprite changes to blue styled Hello, TurboWarp! text.</p>
-      <p>緑の旗を押します。</p>
-    </section>
     <!-- BEGIN COMPLETE BLOCK REFERENCE -->
     <section
       lang="en"
@@ -534,7 +560,7 @@ const layout = textLayouts.layoutText({
        page in a shadow root, so it cannot disturb the styles below. -->
     <script
       type="module"
-      src="https://kubohiroya.github.io/turbowarp-plus-site-header/dist/auto.js"
+      src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.2.1/dist/auto.js"
     ></script>
   </body>
 </html>
