@@ -3,6 +3,9 @@
 // Description: Responsive named-style SVG text actors for TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
+// Version: 0.18.1
+// Package: @kubohiroya/turbowarp-svg-text
+// Repository: https://github.com/kubohiroya/turbowarp-svg-text
 
 (function (Scratch) {
   'use strict';

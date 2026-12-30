@@ -1,9 +1,11 @@
 name: Release
 
-# The family's standard release: a pushed v<version> tag is checked, packed, attached to the
-# GitHub Release and published to npm through trusted publishing (OIDC). No npm token is stored.
-# A version-specific release request merged to main may also create its own tag after checks;
-# the same workflow then publishes (GITHUB_TOKEN tag pushes do not launch another workflow).
+# The family's standard release: the package is checked, packed, attached to the GitHub Release
+# and published to npm through trusted publishing (OIDC). No npm token is stored.
+#
+# A push to main releases when npm does not have the package.json version yet, and creates the
+# v<version> tag itself. So merging a version bump publishes it; other merges release nothing.
+# A pushed v<version> tag releases too.
 #
 # npmjs.com side (package Settings -> Trusted publisher) must name:
 #   Organization or user  kubohiroya
@@ -15,7 +17,6 @@ on:
     tags:
       - "v*"
     branches: [main]
-    paths: [".github/release-request.json"]
 
 permissions:
   contents: write
@@ -26,7 +27,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Decide whether this push releases
+        id: decide
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          release=true
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            # Read the whole list: a registry failure must stop here, not look like a new version.
+            npm view "$name" versions --json --prefer-online > "$RUNNER_TEMP/versions.json"
+            release="$(node -p "![].concat(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))).includes(process.argv[2])" "$RUNNER_TEMP/versions.json" "$version")"
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "$name@$version: release=$release" >> "$GITHUB_STEP_SUMMARY"
   release:
+    needs: target
+    if: needs.target.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,7 +71,7 @@ jobs:
         # "OIDC permission denied".
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
-      - name: Resolve explicit release request
+      - name: Resolve the release tag
         id: target
         shell: bash
         run: |
@@ -52,7 +82,6 @@ jobs:
             test "$GITHUB_REF_NAME" = "$tag"
           else
             test "$GITHUB_REF" = refs/heads/main
-            test "$(node -p "require('./.github/release-request.json').version")" = "$version"
             main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
             test "$main" = "$GITHUB_SHA"
           fi
