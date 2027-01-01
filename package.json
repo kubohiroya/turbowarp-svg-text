@@ -67,14 +67,15 @@
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format && pnpm run test && pnpm run docs:site:check && pnpm run release:consistency:check && pnpm run check:dist && pnpm run composition:dist:check && pnpm run types:composition:check && pnpm run repo:check && pnpm run pack:check && pnpm run samples:check",
     "prepack": "pnpm run check",
     "test:fixed-inputs:native": "node --test tests/fixed-inputs.native.mjs",
-    "samples:build": "node scripts/build-samples.mjs",
-    "samples:check": "node scripts/build-samples.mjs --check && node --test scripts/verify-samples.mjs",
-    "pages:build": "node scripts/prepare-pages.mjs"
+    "samples:build": "turbowarp-extension-tools samples build",
+    "samples:check": "turbowarp-extension-tools samples check",
+    "pages:build": "turbowarp-extension-tools pages"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@kubohiroya/turbowarp-extension-data-editor": "^0.13.8",
     "@kubohiroya/turbowarp-extension-manifest": "^0.11.0",
+    "@kubohiroya/turbowarp-extension-tools": "^0.1.2",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.1.0",
     "@types/node": "^26.1.2",
     "eslint": "^10.8.0",
