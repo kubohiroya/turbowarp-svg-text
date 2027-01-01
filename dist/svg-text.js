@@ -80,6 +80,81 @@ var block_definitions_default = {
     ]
   } }
 };
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
+/** Registers at once, and again for each project until disposed. */
+function startRegistration(scratch, runtime, definitions) {
+  const { gui = {} } = scratch || {};
+  const api = gui.blockEditors;
+  if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+  const events = runtime || {};
+  const removers = [];
+  let registered = false;
+  let disposed = false;
+  let between = false;
+  const release = () => {
+    registered = false;
+    for (const remove of removers.splice(0).reverse()) remove();
+  };
+  const register = () => {
+    if (disposed || registered) return;
+    registered = true;
+    try {
+      for (const definition of definitions) {
+        const remove = api.registerFixedInputEditor(definition);
+        if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+        removers.push(remove);
+      }
+    } catch (error) {
+      release();
+      throw error;
+    }
+  };
+  const restore = () => {
+    between = false;
+    try {
+      register();
+    } catch (error) {
+      console.error("Fixed input editors were not registered again:", error);
+    }
+  };
+  const suspend = () => {
+    between = true;
+    release();
+  };
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (events.off) {
+      events.off("RUNTIME_DISPOSED", suspend);
+      events.off("PROJECT_LOADED", restore);
+    }
+    release();
+  };
+  try {
+    register();
+    if (events.on) {
+      events.on("RUNTIME_DISPOSED", suspend);
+      events.on("PROJECT_LOADED", restore);
+    }
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return {
+    register,
+    betweenProjects: () => between,
+    dispose
+  };
+}
+/**
+* Registers `definitions` again for each project, until disposed. An extension that does this itself
+* must stop, or its editors are registered twice. Returns `undefined` without GUI support.
+*/
+function registerFixedInputDefinitions(scratch, runtime, definitions) {
+  const registration = startRegistration(scratch, runtime, definitions);
+  return registration && registration.dispose;
+}
 var block_editor_fixed_inputs_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://kubohiroya.github.io/turbowarp-svg-text/schemas/block-editor-fixed-inputs.schema.json",
@@ -250,46 +325,7 @@ function fixedInputEditorOptions() {
   });
 }
 /** Optional GUI capability; ordinary runtime/composition consumers do not load the editor. */
-function registerFixedInputEditors(scratch, runtime) {
-  const api = scratch.gui?.blockEditors;
-  if (api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
-  const events = runtime;
-  const definitions = fixedInputEditorOptions();
-  const removers = [];
-  let state = "registered";
-  const release = () => {
-    for (const remove of removers.splice(0).reverse()) remove();
-  };
-  const register = () => {
-    try {
-      for (const options of definitions) removers.push(api.registerFixedInputEditor.call(api, options));
-    } catch (error) {
-      release();
-      throw error;
-    }
-  };
-  const releaseForRuntimeDispose = () => {
-    if (state !== "registered") return;
-    state = "released";
-    release();
-  };
-  const restoreAfterProjectLoad = () => {
-    if (state !== "released") return;
-    register();
-    state = "registered";
-  };
-  const dispose = () => {
-    if (state === "disposed") return;
-    state = "disposed";
-    events.off?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
-    events.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-    release();
-  };
-  register();
-  events.on?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
-  events.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-  return dispose;
-}
+var registerFixedInputEditors = (scratch, runtime) => registerFixedInputDefinitions(scratch, runtime, fixedInputEditorOptions());
 //#endregion
 //#region src/inline-appearance.ts
 function normalizeInlineAppearance(value) {

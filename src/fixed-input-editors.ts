@@ -1,3 +1,4 @@
+import { registerFixedInputDefinitions } from "@kubohiroya/turbowarp-extension-data-editor";
 import type {
   FixedInputBinding,
   FixedInputEditorOptions,
@@ -193,70 +194,6 @@ export function fixedInputEditorOptions(): readonly FixedInputEditorOptions[] {
   });
 }
 
-interface RegistrationRuntime {
-  on?(event: string, listener: () => void): void;
-  off?(event: string, listener: () => void): void;
-}
-
 /** Optional GUI capability; ordinary runtime/composition consumers do not load the editor. */
-export function registerFixedInputEditors(
-  scratch: unknown,
-  runtime: unknown,
-): (() => void) | undefined {
-  const api = (
-    scratch as {
-      gui?: {
-        blockEditors?: {
-          apiVersion?: number;
-          registerFixedInputEditor?: (
-            options: FixedInputEditorOptions,
-          ) => () => void;
-        };
-      };
-    }
-  ).gui?.blockEditors;
-  if (
-    api?.apiVersion !== 1 ||
-    typeof api.registerFixedInputEditor !== "function"
-  )
-    return undefined;
-  const events = runtime as RegistrationRuntime;
-  const definitions = fixedInputEditorOptions();
-  const removers: (() => void)[] = [];
-  // Loading a project disposes the runtime but keeps this extension loaded, so
-  // RUNTIME_DISPOSED only releases the editors until the next PROJECT_LOADED.
-  let state: "registered" | "released" | "disposed" = "registered";
-  const release = () => {
-    for (const remove of removers.splice(0).reverse()) remove();
-  };
-  const register = () => {
-    try {
-      for (const options of definitions)
-        removers.push(api.registerFixedInputEditor!.call(api, options));
-    } catch (error) {
-      release();
-      throw error;
-    }
-  };
-  const releaseForRuntimeDispose = () => {
-    if (state !== "registered") return;
-    state = "released";
-    release();
-  };
-  const restoreAfterProjectLoad = () => {
-    if (state !== "released") return;
-    register();
-    state = "registered";
-  };
-  const dispose = () => {
-    if (state === "disposed") return;
-    state = "disposed";
-    events.off?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
-    events.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-    release();
-  };
-  register();
-  events.on?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
-  events.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-  return dispose;
-}
+export const registerFixedInputEditors = (scratch: unknown, runtime: unknown) =>
+  registerFixedInputDefinitions(scratch, runtime, fixedInputEditorOptions());
