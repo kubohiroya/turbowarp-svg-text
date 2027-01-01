@@ -3,4 +3,4 @@ import type { FixedInputEditorOptions, JsonValue } from "@kubohiroya/turbowarp-e
 export declare function fixedNumber(value: JsonValue): number;
 export declare function fixedInputEditorOptions(): readonly FixedInputEditorOptions[];
 /** Optional GUI capability; ordinary runtime/composition consumers do not load the editor. */
-export declare function registerFixedInputEditors(scratch: unknown, runtime: unknown): (() => void) | undefined;
+export declare const registerFixedInputEditors: (scratch: unknown, runtime: unknown) => (() => void) | undefined;
