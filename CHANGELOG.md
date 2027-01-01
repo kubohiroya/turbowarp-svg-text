@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2 - 2027-01-02
+
+- 別の作品を開いたとき、ブロックの編集画面を登録し直せなくても、作品の読み込みを止めないようにした。切り戻しは `@kubohiroya/turbowarp-svg-text@0.18.1` に固定。
+
 ## 0.18.1 - 2026-12-30
 
 - エディターが作品の拡張の版を更新するときに照合する `dist/extension-package.json` を配布物に追加。API と実行時の動作は変わらない。切り戻しは `@kubohiroya/turbowarp-svg-text@0.18.0` に固定。
