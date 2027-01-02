@@ -2,8 +2,35 @@
   "schemaVersion": 1,
   "productName": "TurboWarp-SVG-Text",
   "packageType": "extension-composition",
+  "author": {
+    "name": "Hiroya Kubo",
+    "email": "hiroya@cuc.ac.jp",
+    "url": "https://github.com/kubohiroya"
+  },
+  "repository": "kubohiroya/turbowarp-svg-text",
   "licensePolicy": "mpl-2.0",
+  "canonicalReadme": "README.md",
+  "localizedReadmes": {
+    "ja": "README.ja.md"
+  },
+  "readme": {
+    "headings": {
+      "What it does": "Responsibilities",
+      "Requirements and safety": false,
+      "Block reference": "Blocks"
+    },
+    "generatedBlocks": false
+  },
   "packageManager": "pnpm",
+  "node": {
+    "minimum": "24",
+    "range": "^22.18.0 || >=24"
+  },
+  "requiredFiles": ["CHANGELOG.md", "README.md", "LICENSE"],
+  "migrationChecklist": [
+    "Keep the extension ID and the block opcodes that saved projects use.",
+    "Run pnpm run check before publishing generated artifacts."
+  ],
   "homepage": "pages",
   "extension": {
     "id": "kubohiroyasvgtext",
