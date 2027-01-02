@@ -1,9 +1,11 @@
-import { registerFixedInputDefinitions } from "@kubohiroya/turbowarp-extension-data-editor";
+import {
+  fixedChoiceBinding,
+  fixedNumberBinding,
+  registerFixedInputDefinitions,
+} from "@kubohiroya/turbowarp-extension-data-editor";
 import type {
   FixedInputBinding,
   FixedInputEditorOptions,
-  JsonValue,
-  LiteralValue,
 } from "@kubohiroya/turbowarp-extension-data-editor";
 import type { SchemaBundle } from "@kubohiroya/turbowarp-extension-data-editor/schema";
 import schemas from "../schemas/block-editor-fixed-inputs.schema.json";
@@ -13,9 +15,6 @@ interface InputSchema {
   readonly type: string;
   readonly enum?: readonly string[];
   readonly pattern?: string;
-  readonly minimum?: number;
-  readonly maximum?: number;
-  readonly exclusiveMinimum?: number;
 }
 const contracts = schemas.$defs as Readonly<
   Record<
@@ -31,39 +30,6 @@ const canonicalSource = {
   path: "schemas/block-editor-fixed-inputs.schema.json",
 };
 const contractRevision = "fixed-inputs-v1";
-const numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
-
-/** New input only: never run this strict lexical policy over unmodified raw fields. */
-export function fixedNumber(value: JsonValue): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "string" || !numberToken.test(value.trim()))
-    throw new TypeError("Invalid fixed number.");
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError("Invalid fixed number.");
-  return number;
-}
-
-function existingNumber(value: LiteralValue): number {
-  if (typeof value !== "string" && typeof value !== "number")
-    throw new TypeError("Invalid numeric projection.");
-  if (typeof value === "string" && value.trim() === "")
-    throw new TypeError("Unprojected existing numeric field.");
-  const number = Number(value);
-  if (!Number.isFinite(number))
-    throw new TypeError("Invalid numeric projection.");
-  return number;
-}
-
-function normalizeChoice(
-  opcode: string,
-  argument: string,
-  value: string,
-): string {
-  void opcode;
-  void argument;
-  return value.trim().toLowerCase();
-}
-
 function bundle(opcode: string, argument: string): SchemaBundle {
   // The root is the exact canonical property document, with its JSON pointer recorded as a symbol.
   const source = {
@@ -110,73 +76,48 @@ function bundle(opcode: string, argument: string): SchemaBundle {
   };
 }
 
+function colorBinding(
+  {
+    argument,
+    schemaBundle,
+  }: Pick<FixedInputBinding, "argument" | "schemaBundle">,
+  pattern: RegExp,
+): FixedInputBinding {
+  const text = (value: unknown): string => {
+    if (typeof value !== "string") throw new TypeError("Invalid fixed string.");
+    return value;
+  };
+  return {
+    argument,
+    schemaBundle,
+    control: { kind: "color" },
+    read: text,
+    // Real native block colors require six digits; only NEW values enter this codec.
+    encode: (value) =>
+      text(value).replace(/^#([\da-f])([\da-f])([\da-f])$/iu, "#$1$1$2$2$3$3"),
+    validateCandidate: (candidate) =>
+      typeof candidate === "string" && pattern.test(candidate)
+        ? []
+        : [{ path: argument, message: "Check this value before saving." }],
+  };
+}
+
 export function fixedInputEditorOptions(): readonly FixedInputEditorOptions[] {
   return Object.entries(contracts).map(([opcode, contract]) => {
     const bindings: FixedInputBinding[] = Object.entries(
       contract.properties,
-    ).map(([argument, schema]) => ({
-      argument,
-      schemaBundle: bundle(opcode, argument),
-      control: schema.enum
-        ? {
-            kind: "enum",
-            choices: schema.enum.map((value) => ({ value, label: value })),
-          }
-        : {
-            kind:
-              schema.type === "number" || schema.type === "integer"
-                ? "number"
-                : "color",
-          },
-      read(value) {
-        if (schema.type === "number" || schema.type === "integer")
-          return existingNumber(value);
-        if (typeof value !== "string")
-          throw new TypeError("Invalid string projection.");
-        return schema.enum ? normalizeChoice(opcode, argument, value) : value;
-      },
-      encode(value) {
-        if (schema.type === "number" || schema.type === "integer") {
-          fixedNumber(value);
-          return typeof value === "number"
-            ? Object.is(value, -0)
-              ? "-0"
-              : String(value)
-            : (value as string).trim();
-        }
-        if (typeof value !== "string")
-          throw new TypeError("Invalid fixed string.");
-        // Real native block colors require six digits; only NEW values enter this codec.
-        if (schema.pattern && /^#[\da-f]{3}$/iu.test(value)) {
-          return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
-        }
-        return value;
-      },
-      validateCandidate(candidate) {
-        let valid: boolean;
-        try {
-          if (schema.type === "number" || schema.type === "integer") {
-            const number = existingNumber(candidate);
-            valid =
-              (schema.type !== "integer" || Number.isInteger(number)) &&
-              (schema.minimum === undefined || number >= schema.minimum) &&
-              (schema.maximum === undefined || number <= schema.maximum) &&
-              (schema.exclusiveMinimum === undefined ||
-                number > schema.exclusiveMinimum);
-          } else
-            valid =
-              typeof candidate === "string" &&
-              (schema.enum
-                ? schema.enum.includes(candidate)
-                : new RegExp(schema.pattern!, "u").test(candidate));
-        } catch {
-          valid = false;
-        }
-        return valid
-          ? []
-          : [{ path: argument, message: "Check this value before saving." }];
-      },
-    }));
+    ).map(([argument, schema]) => {
+      const options = { argument, schemaBundle: bundle(opcode, argument) };
+      if (schema.enum)
+        return fixedChoiceBinding({
+          ...options,
+          choices: schema.enum.map((value) => ({ value, label: value })),
+          normalize: (value) => value.trim().toLowerCase(),
+        });
+      return schema.type === "number" || schema.type === "integer"
+        ? fixedNumberBinding(options)
+        : colorBinding(options, new RegExp(schema.pattern!, "u"));
+    });
     return {
       apiVersion: 1,
       extensionId: extensionConfig.id,

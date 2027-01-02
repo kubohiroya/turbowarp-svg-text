@@ -1,3 +1,4 @@
+import { parseFixedNumberInput } from "@kubohiroya/turbowarp-extension-data-editor";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
@@ -16,13 +17,18 @@ import type {
 } from "@kubohiroya/turbowarp-extension-data-editor";
 import {
   fixedInputEditorOptions,
-  fixedNumber,
   registerFixedInputEditors,
 } from "../src/fixed-input-editors.js";
 import { SvgTextExtension } from "../src/extension.js";
 import definitions from "../src/block-definitions.json";
 import previousGetInfo from "./fixtures/fixed-getinfo-before.json";
 import schemas from "../schemas/block-editor-fixed-inputs.schema.json";
+
+const fixedNumber = (value: unknown): number => {
+  const parsed = parseFixedNumberInput(value);
+  if (parsed.kind !== "valid") throw new TypeError("Invalid fixed number.");
+  return parsed.value;
+};
 
 const options = fixedInputEditorOptions();
 it("expands only NEW short color input to case-preserving six digits", async () => {

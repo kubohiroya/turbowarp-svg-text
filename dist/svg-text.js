@@ -3,7 +3,7 @@
 // Description: Responsive named-style SVG text actors for TurboWarp.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.18.2
+// Version: 0.18.3
 // Package: @kubohiroya/turbowarp-svg-text
 // Repository: https://github.com/kubohiroya/turbowarp-svg-text
 
@@ -81,12 +81,117 @@ var block_definitions_default = {
   } }
 };
 //#endregion
-//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
-/** Registers at once, and again for each project until disposed. */
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-schema.js
+var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
+var invalidNumber = Object.freeze({
+  kind: "invalid",
+  code: "fixed-number-input-invalid"
+});
+/**
+* Parse a NEW numeric draft according to NP-finite-new-input-v1.
+* Never apply this to opening/no-op raw values or use it as an owner validator.
+* Keep the validated token so negative zero, precision and exponent spelling survive.
+*/
+function parseFixedNumberInput(input) {
+  if (typeof input === "number") {
+    if (!Number.isFinite(input)) return invalidNumber;
+    return Object.freeze({
+      kind: "valid",
+      token: Object.is(input, -0) ? "-0" : String(input),
+      value: input
+    });
+  }
+  if (typeof input !== "string") return invalidNumber;
+  const token = input.trim();
+  if (!numberToken.test(token)) return invalidNumber;
+  const value = Number(token);
+  return Number.isFinite(value) ? Object.freeze({
+    kind: "valid",
+    token,
+    value
+  }) : invalidNumber;
+}
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-bindings.js
+/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
+function readFixedNumber(value) {
+  if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
+  return number;
+}
+var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
+  try {
+    if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
+  } catch (_a) {}
+  return [{
+    path: argument,
+    message: "Check this value before saving."
+  }];
+};
+var labelled = ({ label, help }) => ({
+  ...label === void 0 ? {} : { label },
+  ...help === void 0 ? {} : { help }
+});
+/** A number input: old spellings are shown, and only a strict new number is written. */
+function fixedNumberBinding(options) {
+  return {
+    argument: options.argument,
+    schemaBundle: options.schemaBundle,
+    control: {
+      kind: "number",
+      ...labelled(options)
+    },
+    read: readFixedNumber,
+    encode(value) {
+      const parsed = parseFixedNumberInput(value);
+      if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
+      return parsed.token;
+    },
+    validateCandidate: validateCandidate(options, (candidate) => {
+      readFixedNumber(candidate);
+      return true;
+    })
+  };
+}
+/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
+function fixedChoiceBinding(options) {
+  const { choices, normalize = (value) => value } = options;
+  const known = (value) => choices.some((choice) => choice.value === value);
+  return {
+    argument: options.argument,
+    schemaBundle: options.schemaBundle,
+    control: {
+      kind: "enum",
+      ...labelled(options),
+      choices
+    },
+    read(value) {
+      if (typeof value !== "string") throw new TypeError("Invalid string projection.");
+      const choice = normalize(value);
+      return known(choice) ? choice : value;
+    },
+    encode(value) {
+      if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
+      return value;
+    },
+    validateCandidate: validateCandidate(options, known)
+  };
+}
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/block-editor-registration.js
+var methods = {
+  fixedInputs: "registerFixedInputEditor",
+  schemaBundles: "registerSchemaBundle",
+  sourceEditors: "registerSourceEditor"
+};
+/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
 function startRegistration(scratch, runtime, definitions) {
   const { gui = {} } = scratch || {};
   const api = gui.blockEditors;
-  if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+  if (!api || api.apiVersion !== 1) return void 0;
+  const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
+  if (!kinds.length) return void 0;
   const events = runtime || {};
   const removers = [];
   let registered = false;
@@ -96,13 +201,13 @@ function startRegistration(scratch, runtime, definitions) {
     registered = false;
     for (const remove of removers.splice(0).reverse()) remove();
   };
-  const register = () => {
-    if (disposed || registered) return;
+  const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
+  const add = (groups) => {
     registered = true;
     try {
-      for (const definition of definitions) {
-        const remove = api.registerFixedInputEditor(definition);
-        if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+      for (const [method, group] of groups) for (const definition of group) {
+        const remove = api[method](definition);
+        if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
         removers.push(remove);
       }
     } catch (error) {
@@ -110,12 +215,21 @@ function startRegistration(scratch, runtime, definitions) {
       throw error;
     }
   };
+  const register = () => {
+    if (!disposed && !registered) add(read());
+  };
+  const refresh = () => {
+    if (disposed || between) return;
+    const groups = read();
+    release();
+    add(groups);
+  };
   const restore = () => {
     between = false;
     try {
       register();
     } catch (error) {
-      console.error("Fixed input editors were not registered again:", error);
+      console.error("Block editors were not registered again:", error);
     }
   };
   const suspend = () => {
@@ -143,16 +257,19 @@ function startRegistration(scratch, runtime, definitions) {
   }
   return {
     register,
+    refresh,
     betweenProjects: () => between,
     dispose
   };
 }
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.12_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
 /**
 * Registers `definitions` again for each project, until disposed. An extension that does this itself
 * must stop, or its editors are registered twice. Returns `undefined` without GUI support.
 */
 function registerFixedInputDefinitions(scratch, runtime, definitions) {
-  const registration = startRegistration(scratch, runtime, definitions);
+  const registration = startRegistration(scratch, runtime, { fixedInputs: () => definitions });
   return registration && registration.dispose;
 }
 var block_editor_fixed_inputs_schema_default = {
@@ -195,25 +312,6 @@ var canonicalSource = {
   path: "schemas/block-editor-fixed-inputs.schema.json"
 };
 var contractRevision = "fixed-inputs-v1";
-var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
-/** New input only: never run this strict lexical policy over unmodified raw fields. */
-function fixedNumber(value) {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "string" || !numberToken.test(value.trim())) throw new TypeError("Invalid fixed number.");
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError("Invalid fixed number.");
-  return number;
-}
-function existingNumber(value) {
-  if (typeof value !== "string" && typeof value !== "number") throw new TypeError("Invalid numeric projection.");
-  if (typeof value === "string" && value.trim() === "") throw new TypeError("Unprojected existing numeric field.");
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
-  return number;
-}
-function normalizeChoice(opcode, argument, value) {
-  return value.trim().toLowerCase();
-}
 function bundle(opcode, argument) {
   const source = {
     ...canonicalSource,
@@ -266,48 +364,40 @@ function bundle(opcode, argument) {
     }
   };
 }
+function colorBinding({ argument, schemaBundle }, pattern) {
+  const text = (value) => {
+    if (typeof value !== "string") throw new TypeError("Invalid fixed string.");
+    return value;
+  };
+  return {
+    argument,
+    schemaBundle,
+    control: { kind: "color" },
+    read: text,
+    encode: (value) => text(value).replace(/^#([\da-f])([\da-f])([\da-f])$/iu, "#$1$1$2$2$3$3"),
+    validateCandidate: (candidate) => typeof candidate === "string" && pattern.test(candidate) ? [] : [{
+      path: argument,
+      message: "Check this value before saving."
+    }]
+  };
+}
 function fixedInputEditorOptions() {
   return Object.entries(contracts).map(([opcode, contract]) => {
-    const bindings = Object.entries(contract.properties).map(([argument, schema]) => ({
-      argument,
-      schemaBundle: bundle(opcode, argument),
-      control: schema.enum ? {
-        kind: "enum",
+    const bindings = Object.entries(contract.properties).map(([argument, schema]) => {
+      const options = {
+        argument,
+        schemaBundle: bundle(opcode, argument)
+      };
+      if (schema.enum) return fixedChoiceBinding({
+        ...options,
         choices: schema.enum.map((value) => ({
           value,
           label: value
-        }))
-      } : { kind: schema.type === "number" || schema.type === "integer" ? "number" : "color" },
-      read(value) {
-        if (schema.type === "number" || schema.type === "integer") return existingNumber(value);
-        if (typeof value !== "string") throw new TypeError("Invalid string projection.");
-        return schema.enum ? normalizeChoice(opcode, argument, value) : value;
-      },
-      encode(value) {
-        if (schema.type === "number" || schema.type === "integer") {
-          fixedNumber(value);
-          return typeof value === "number" ? Object.is(value, -0) ? "-0" : String(value) : value.trim();
-        }
-        if (typeof value !== "string") throw new TypeError("Invalid fixed string.");
-        if (schema.pattern && /^#[\da-f]{3}$/iu.test(value)) return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
-        return value;
-      },
-      validateCandidate(candidate) {
-        let valid;
-        try {
-          if (schema.type === "number" || schema.type === "integer") {
-            const number = existingNumber(candidate);
-            valid = (schema.type !== "integer" || Number.isInteger(number)) && (schema.minimum === void 0 || number >= schema.minimum) && (schema.maximum === void 0 || number <= schema.maximum) && (schema.exclusiveMinimum === void 0 || number > schema.exclusiveMinimum);
-          } else valid = typeof candidate === "string" && (schema.enum ? schema.enum.includes(candidate) : new RegExp(schema.pattern, "u").test(candidate));
-        } catch {
-          valid = false;
-        }
-        return valid ? [] : [{
-          path: argument,
-          message: "Check this value before saving."
-        }];
-      }
-    }));
+        })),
+        normalize: (value) => value.trim().toLowerCase()
+      });
+      return schema.type === "number" || schema.type === "integer" ? fixedNumberBinding(options) : colorBinding(options, new RegExp(schema.pattern, "u"));
+    });
     return {
       apiVersion: 1,
       extensionId: extensionConfig.id,
