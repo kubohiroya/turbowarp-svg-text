@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3 - 2027-01-02
+
+- 数値と選択肢の編集を `@kubohiroya/turbowarp-extension-data-editor` の `fixedNumberBinding` と `fixedChoiceBinding` から作り、複製を外した。ブロックと保存される値は変わらない。
+
 ## 0.18.2 - 2027-01-02
 
 - 別の作品を開いたとき、ブロックの編集画面を登録し直せなくても、作品の読み込みを止めないようにした。切り戻しは `@kubohiroya/turbowarp-svg-text@0.18.1` に固定。
