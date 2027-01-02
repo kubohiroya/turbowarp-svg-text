@@ -1,10 +1,11 @@
+// What only this extension needs. `turbowarp-extension-tools repo check` runs first and checks
+// what the whole family shares.
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { promisify } from "node:util";
 
 interface PackResult {
-  version: string;
   files: { path: string }[];
 }
 
@@ -15,8 +16,6 @@ const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
 const policy = JSON.parse(await readFile("repo-policy.json", "utf8"));
 const readme = await readFile("README.md", "utf8");
 const changelog = await readFile("CHANGELOG.md", "utf8");
-const license = await readFile("LICENSE", "utf8");
-const config = await readFile("src/config.ts", "utf8");
 const standaloneBundle = await readFile(
   policy.extension.standaloneBundle,
   "utf8",
@@ -38,7 +37,6 @@ checkPolicy();
 checkPackageMetadata();
 checkReadme();
 checkChangelog();
-checkLicense();
 checkBundleMetadata();
 await checkPackContents();
 
@@ -49,18 +47,9 @@ if (errors.length > 0) {
 process.stdout.write("Repository policy is aligned.\n");
 
 function checkPolicy() {
-  if (policy.schemaVersion !== 1)
-    errors.push("repo-policy.json schemaVersion must be 1");
-  if (policy.productName !== "TurboWarp-SVG-Text") {
-    errors.push("repo-policy.json productName must be TurboWarp-SVG-Text");
-  }
   if (policy.packageType !== "extension-composition") {
     errors.push("repo-policy.json packageType must be extension-composition");
   }
-  if (policy.licensePolicy !== "mpl-2.0")
-    errors.push("repo-policy.json licensePolicy must be mpl-2.0");
-  if (policy.packageManager !== "pnpm")
-    errors.push("repo-policy.json packageManager must be pnpm");
   if (policy.homepage !== "pages")
     errors.push(
       "repo-policy.json homepage must record Pages as the user entrypoint",
@@ -77,46 +66,14 @@ function checkPolicy() {
 
 function checkPackageMetadata() {
   if (
-    typeof packageMetadata.author !== "object" ||
-    packageMetadata.author === null ||
-    Array.isArray(packageMetadata.author) ||
-    packageMetadata.author.name !== "Hiroya Kubo" ||
-    packageMetadata.author.email !== "hiroya@cuc.ac.jp" ||
-    packageMetadata.author.url !== "https://github.com/kubohiroya"
-  ) {
-    errors.push(
-      "package.json author must use the approved name, email, and URL",
-    );
-  }
-  for (const key of ["description", "license", "homepage", "packageManager"]) {
-    if (
-      typeof packageMetadata[key] !== "string" ||
-      packageMetadata[key].trim().length === 0
-    ) {
-      errors.push(`package.json ${key} must be a non-empty string`);
-    }
-  }
-  if (packageMetadata.license !== "MPL-2.0")
-    errors.push("package.json license must be MPL-2.0");
-  if (
     packageMetadata.homepage !==
     "https://kubohiroya.github.io/turbowarp-svg-text/"
   ) {
     errors.push("package.json homepage must point to the Pages user guide");
   }
-  if (!packageMetadata.packageManager.startsWith("pnpm@")) {
-    errors.push("package.json packageManager must pin pnpm");
-  }
-  for (const file of ["dist/", "CHANGELOG.md", "README.md", "LICENSE"]) {
-    if (!packageMetadata.files?.includes(file))
-      errors.push(`package.json files must include ${file}`);
-  }
 }
 
 function checkReadme() {
-  if (!readme.startsWith(`# ${policy.productName}\n`)) {
-    errors.push("README.md H1 must match repo-policy.json productName");
-  }
   const installLine = `pnpm add --save-exact ${packageMetadata.name}@${packageMetadata.version}`;
   const cdnUrl = `https://cdn.jsdelivr.net/npm/${packageMetadata.name}@${packageMetadata.version}/dist/svg-text.js`;
   if (!readme.includes(installLine))
@@ -156,25 +113,7 @@ function checkChangelog() {
   }
 }
 
-function checkLicense() {
-  if (
-    !license.startsWith(
-      "Mozilla Public License Version 2.0\n==================================",
-    )
-  ) {
-    errors.push(
-      "LICENSE must contain the Mozilla Public License Version 2.0 full text",
-    );
-  }
-  if (!license.includes("Exhibit A - Source Code Form License Notice")) {
-    errors.push("LICENSE must include the MPL-2.0 Exhibit A text");
-  }
-}
-
 function checkBundleMetadata() {
-  if (!config.includes('license: "MPL-2.0"')) {
-    errors.push("src/config.ts license metadata must be MPL-2.0");
-  }
   if (!standaloneBundle.includes("// License: MPL-2.0")) {
     errors.push("dist/svg-text.js license metadata must be MPL-2.0");
   }
@@ -216,16 +155,9 @@ async function checkPackContents() {
   }
   const files = new Set(pack.files.map((file) => file.path));
   for (const file of [
-    "README.md",
-    "LICENSE",
-    "CHANGELOG.md",
-    policy.extension.standaloneBundle,
     policy.extension.compositionBundle,
     policy.extension.compositionTypes,
   ]) {
     if (!files.has(file)) errors.push(`npm pack must include ${file}`);
-  }
-  if (pack.version !== packageMetadata.version) {
-    errors.push("npm pack version must match package.json version");
   }
 }
